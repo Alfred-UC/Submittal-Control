@@ -126,6 +126,7 @@ a { color: var(--brand-text); text-underline-offset: 2px; }
 .tabs button[aria-current="page"] { color: var(--sign-ink); border-bottom-color: var(--sign-accent); }
 .tabs .n { font-variant-numeric: tabular-nums; opacity: .75; font-weight: 600; margin-left: 4px; }
 .tabbar { display: none; }
+.sidenav { display: none; }
 
 /* ---------- layout ---------- */
 .main { padding-block: 22px 64px; outline: none; }
@@ -213,6 +214,37 @@ a { color: var(--brand-text); text-underline-offset: 2px; }
 .empty { text-align: left; padding: 22px 4px; color: var(--ink-2); }
 .empty b { color: var(--ink); }
 
+/* ---------- desktop: full width, and a left pane with the project's sections ---------- */
+@media (min-width: 1024px) {
+  .wrap { max-width: none; padding-left: max(28px, env(safe-area-inset-left, 0px)); padding-right: max(28px, env(safe-area-inset-right, 0px)); }
+  .sign .wrap { padding-bottom: 22px; }
+  .tabs { display: none; }
+  .layout.has-pane { display: grid; grid-template-columns: 228px minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  .layout.has-pane .sidenav:not([hidden]) { display: grid; gap: 16px; position: sticky; top: 16px; margin-top: 22px; }
+  .settings-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; }
+  .settings-grid > .wide { grid-column: 1 / -1; }
+}
+.sidenav .nav { display: grid; gap: 2px; }
+.sidenav .nav button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--ink-2); font-size: 15px; font-weight: 600; text-align: left; }
+.sidenav .nav button svg { width: 19px; height: 19px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sidenav .nav button .n { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.sidenav .nav button:hover { background: var(--surface-2); color: var(--ink); }
+.sidenav .nav button[aria-current="page"] { background: var(--brand-soft); color: var(--brand-text); box-shadow: inset 3px 0 0 var(--brand); }
+.sidenav .nav button[aria-current="page"] .n { color: var(--brand-text); }
+.glance { display: grid; gap: 1px; padding: 13px 14px 10px; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-card); }
+.glance-head { font-size: 13px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.glance .sbar { margin: 6px 0 7px; }
+.glance-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: calc(100% + 12px); margin-inline: -6px; padding: 5px 6px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); font-size: 13.5px; text-align: left; font-variant-numeric: tabular-nums; }
+.glance-row > span { display: inline-flex; align-items: center; gap: 7px; }
+.glance-row b { color: var(--ink); }
+.glance-row.over b { color: var(--over); }
+.glance-row:hover:not([disabled]) { background: var(--surface-2); color: var(--ink); }
+.glance-row[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
+.glance-row[disabled] { opacity: .5; cursor: default; }
+.settings-grid { display: grid; gap: 18px; }
+
 /* ---------- submittal rows ---------- */
 .slist { container-type: inline-size; container-name: sl; margin-top: 8px; }
 .srow { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(168px, 220px) 66px; grid-template-areas: "sn sm st sd" "sn nt nt sd";
@@ -237,6 +269,18 @@ a { color: var(--brand-text); text-underline-offset: 2px; }
 .srow .sd .pill { margin-top: 4px; }
 .srow .nt { grid-area: nt; color: var(--ink-2); font-size: 13px; font-style: italic; white-space: pre-line; overflow-wrap: anywhere; }
 .srow.is-over { box-shadow: inset 3px 0 0 var(--over); }
+.srow .c, .shead { display: none; }
+/* Wide (a desktop log at full width): Type, Spec section and Vendor get their own columns, as in the workbook. */
+@container sl (min-width: 1000px) {
+  .srow, .shead { grid-template-columns: 62px minmax(220px, 2.4fr) minmax(96px, .7fr) minmax(120px, .9fr) minmax(130px, 1fr) minmax(190px, 1.1fr) 84px; column-gap: 16px; }
+  .srow { grid-template-areas: "sn sm ty sp vn st sd" "sn nt nt nt nt st sd"; }
+  .srow .s { display: none; }
+  .srow .c { display: block; font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere; padding-top: 1px; min-width: 0; }
+  .srow .c-ty { grid-area: ty; } .srow .c-sp { grid-area: sp; } .srow .c-vn { grid-area: vn; }
+  .shead { display: grid; padding: 0 8px 8px; margin-inline: -8px; border-bottom: 1px solid var(--rule); font-stretch: 80%; font-size: 12.5px;
+    color: var(--ink-3); letter-spacing: .015em; }
+  .shead .r { text-align: right; }
+}
 @container sl (max-width: 640px) {
   .srow { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "sn sm sd" "sn st sd" "sn nt sd"; gap: 4px 10px; }
   .srow .st { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
@@ -348,6 +392,11 @@ details.pmore[open] > .pgrid { margin-top: 10px; }
 .qa .btnrow { gap: 6px; }
 .qa .btn { min-height: 34px; }
 .qa .done { font-size: 13px; color: var(--brand-text); font-weight: 600; }
+.pdf-sum { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 2px 0 0; font-size: 14px; }
+.pdf-sum dt { color: var(--ink-2); }
+.pdf-sum dd { margin: 0; overflow-wrap: anywhere; }
+.pdf-sum dd.blank { color: var(--warn); font-style: italic; }
+.pdf-print { grid-column: 1 / -1; }
 .hist { display: grid; }
 .hrow { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px 10px; padding: 9px 6px; margin-inline: -6px; border: 0; border-bottom: 1px solid var(--rule);
   background: transparent; text-align: left; border-radius: 6px; color: inherit; }
@@ -465,7 +514,10 @@ details summary { cursor: pointer; font-weight: 700; }
   </div>
 </header>
 <div class="wrap banner" id="banner" hidden></div>
-<main class="wrap main" id="main" tabindex="-1"></main>
+<div class="wrap layout" id="layout">
+  <nav class="sidenav" id="sidenav" aria-label="Project sections" hidden></nav>
+  <main class="main" id="main" tabindex="-1"></main>
+</div>
 <nav class="tabbar" id="tabbar" aria-label="Sections" hidden></nav>
 <div class="modal" id="modal" hidden>
   <div class="modal-back" data-action="close-modal"></div>
@@ -482,9 +534,10 @@ details summary { cursor: pointer; font-weight: 700; }
 var CONFIG = { mode: 'live' };   // the preview copy has mode 'preview' and the workbook's data in SEED
 var SEED = null;
 var PREVIEW = CONFIG.mode === 'preview' && !!SEED;
-var SCHEMA = { app: 'submittal-control', version: '1.1.0' };
+var SCHEMA = { app: 'submittal-control', version: '1.3.0', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
 var PM_SINCE = '1.1.0';   // the first script version that keeps a PM
-var KEYS = { conn: 'sc.conn.v1', cache: 'sc.cache.v1', outbox: 'sc.outbox.v1', ui: 'sc.ui.v1', me: 'sc.me.v1', preview: 'sc.preview.v1' };
+var PDF_SINCE = '1.3.0';   // the first that makes a submittal PDF from your form tab
+var KEYS = { conn: 'sc.conn.v1', cache: 'sc.cache.v1', outbox: 'sc.outbox.v1', ui: 'sc.ui.v1', me: 'sc.me.v1', preview: 'sc.preview.v1', pdf: 'sc.pdf.v1' };
 var STATUS = ['Active', 'On Hold', 'Closed'];
 var COMPANIES = [
   { key: 'asf', name: 'Architectural System Fabricators', short: 'ASF', aliases: ['Architectural System Fabricators LLC', 'Architectural Systems Fabricators'] },
@@ -513,7 +566,8 @@ var TABS = [
 ];
 var ICON = {
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-  print: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="1.5"/><path d="M7 14h10v6.5H7z"/></svg>'
+  print: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="1.5"/><path d="M7 14h10v6.5H7z"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3.5V8h4.5M9 13h6M9 16.5h4"/></svg>'
 };
 
 /* =========================================================== storage */
@@ -908,6 +962,10 @@ function render() {
   $('#sub').textContent = sub;
   renderPlates(p);
   var tabs = connected && p ? TABS : [];
+  var pane = $('#sidenav'), showPane = connected && !!p && state.ready;
+  $('#layout').classList.toggle('has-pane', showPane);
+  pane.hidden = !showPane;
+  pane.innerHTML = showPane ? paneHtml(p) : '';
   $('#tabs').innerHTML = tabs.map(function (t) { return tabBtn(t, false); }).join('');
   $('#tabbar').innerHTML = tabs.map(function (t) { return tabBtn(t, true); }).join('');
   $('#tabbar').hidden = !tabs.length;
@@ -925,6 +983,27 @@ function tabBtn(t, bar) {
   if (t.id === 'activity') { var c = projectHistory(state.route.pid).length; if (c && !bar) n = '<span class="n">' + c + '</span>'; }
   return '<button type="button" data-action="tab" data-tab="' + t.id + '"' + (on ? ' aria-current="page"' : '') + '>' +
     (bar ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg>' : '') + '<span>' + t.label + '</span>' + n + '</button>';
+}
+/** Desktop left pane: the project's sections, and its numbers (each one filters the log). */
+function paneHtml(p) {
+  var m = model(), b = m.by[p.id], c = b ? b.counts : blankCounts(), act = projectHistory(p.id).length;
+  var item = function (t) {
+    var n = t.id === 'log' ? c.total : t.id === 'activity' ? act : 0;
+    return '<button type="button" data-action="tab" data-tab="' + t.id + '"' + (state.route.tab === t.id ? ' aria-current="page"' : '') + '>' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' + t.icon + '</svg><span>' + t.label + '</span>' + (n ? '<span class="n">' + n + '</span>' : '') + '</button>';
+  };
+  var row = function (k, label, n) {
+    var on = state.route.tab === 'log' && state.ui.f === k;
+    return '<button type="button" class="glance-row' + (k === 'overdue' ? ' over' : '') + '" data-action="pane-filter" data-f="' + k + '" aria-pressed="' + on + '"' + (n ? '' : ' disabled') + '>' +
+      '<span><i class="gdot g-' + k + '"></i>' + label + '</span><b>' + n + '</b></button>';
+  };
+  var h = '<div class="nav">' + TABS.map(item).join('') + '</div>';
+  if (c.total) {
+    h += '<div class="glance" aria-label="Status of the submittals"><div class="glance-head">' + c.cleared + ' of ' + c.total + ' cleared</div>' + sbar(c, true) +
+      row('review', 'Under review', c.review) + (c.overdue ? row('overdue', 'Overdue', c.overdue) : '') + row('revise', 'Revise &amp; resubmit', c.revise) +
+      row('send', 'To send', c.send) + row('cleared', 'Cleared', c.cleared) + (c.void ? row('void', 'Void', c.void) : '') + '</div>';
+  }
+  return h;
 }
 var pendingRender = false;
 function softRender() {
@@ -988,7 +1067,7 @@ function renderBanner() {
     } else if (state.server.missing.length) {
       h = '<div class="card note"><div><b>The Google Sheet is missing ' + plural(state.server.missing.length, 'a tab', 'tabs') + ':</b> ' + esc(state.server.missing.join(', ')) +
         '</div>' + (canEdit() ? '<button type="button" class="btn sm primary" data-action="setup-tabs">Add the missing tabs</button>' : '') + '</div>';
-    } else if (ver && verCmp(ver, SCHEMA.version) < 0) {
+    } else if (ver && verCmp(ver, SCHEMA.needsScript) < 0) {
       h = '<div class="card note"><div><b>The script behind this app is older than this page</b> (script ' + esc(ver) + ', page ' + esc(SCHEMA.version) + ').' +
         '<div class="muted">In the Google Sheet, open Extensions &gt; Apps Script, replace the code with the new Code.gs, then Deploy &gt; Manage deployments &gt; Edit &gt; Version: New version &gt; Deploy. Then reload this page.</div></div></div>';
     } else if (ver && verCmp(ver, SCHEMA.version) > 0) {
@@ -1034,8 +1113,13 @@ function srow(x, withProject) {
     '<span class="sn"><b>' + esc(fmtSub(s.subNo)) + '</b><small>Rev ' + esc(fmtRev(s.rev)) + '</small></span>' +
     '<span class="sm">' + (withProject ? '<span class="pj">' + esc(x.p ? x.p.name : 'No project') + '</span>' : '') +
     '<span class="t">' + esc(s.description || 'No description') + '</span>' + (meta ? '<span class="s">' + meta + '</span>' : '') + '</span>' +
+    '<span class="c c-ty">' + esc(s.type) + '</span><span class="c c-sp">' + esc(s.spec) + '</span><span class="c c-vn">' + esc(s.vendor) + '</span>' +
     '<span class="st">' + statusChip(s.status) + (dates.length ? '<span class="dt">' + dates.join('<br>') + '</span>' : '') + '</span>' +
     daysCell(x) + (s.comments ? '<span class="nt">' + esc(s.comments) + '</span>' : '') + '</button>';
+}
+function shead() {
+  return '<div class="shead" aria-hidden="true"><span>Sub #</span><span>Submittal / description</span><span>Type</span><span>Spec section</span>' +
+    '<span>Subcontractor / vendor</span><span>Status</span><span class="r">Days</span></div>';
 }
 function stat(label, value, sub, opts) {
   opts = opts || {};
@@ -1183,9 +1267,9 @@ function viewProjects() {
   if (orphans.length) {
     h += '<section class="card"><div class="card-head"><div><h2>Submittals with no project</h2><p>' + orphans.length + ' ' + plural(orphans.length, 'row') +
       ' on the Submittals tab ' + plural(orphans.length, 'has', 'have') + ' a Project ID that isn\'t on the Projects tab. Open one to move it to a project.</p></div></div>' +
-      '<div class="slist">' + orphans.map(function (x) { return srow(x, true); }).join('') + '</div></section>';
+      '<div class="slist">' + shead() + orphans.map(function (x) { return srow(x, true); }).join('') + '</div></section>';
   }
-  h += appCard() + sheetCard();
+  h += '<div class="settings-grid">' + appCard() + sheetCard() + '</div>';
   return h + '</div>';
 }
 function portfolioCard(open, scope) {
@@ -1220,7 +1304,7 @@ function attentionCard(open) {
     (which === 'overdue' ? 'Under review for ' + m.od + ' days or more, longest first. Log each follow-up with the GC, so there\'s a record of the delay.' :
       'Returned as Revise & Resubmit or Rejected: these need a new revision.') + '</p></div></div>' +
     '<div class="attn-tabs">' + chip('overdue', 'Overdue', over.length) + chip('revise', 'Revise & resubmit', rev.length) + '</div>' +
-    '<div class="slist">' + items.slice(0, cap).map(function (x) { return srow(x, true); }).join('') + '</div>' +
+    '<div class="slist">' + shead() + items.slice(0, cap).map(function (x) { return srow(x, true); }).join('') + '</div>' +
     (items.length > 6 ? '<div class="list-foot"><span>' + (state.ui.attnAll ? 'All ' + items.length : '6 of ' + items.length) + '</span><button type="button" class="btn ghost sm" data-action="attn-all">' +
       (state.ui.attnAll ? 'Show fewer' : 'Show all ' + items.length) + '</button></div>' : '') + '</section>';
 }
@@ -1321,7 +1405,7 @@ function viewLog(p) {
     '<div class="toolbar logtools" style="margin-top:12px"><div class="grow"><input class="search" id="qSearch" type="search" placeholder="Search description, spec, vendor" value="' + esc(state.ui.q) + '" aria-label="Search submittals"></div>' +
     '<label class="sortwrap"><span class="lbl">Sort</span><select class="sortsel" id="sortSel" aria-label="Sort by">' + SORTS.map(function (s) { return '<option value="' + s[0] + '"' + (state.ui.sort === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label></div>';
   if (!list.length) h += '<p class="empty">No submittals match' + (state.ui.q ? ' "' + esc(state.ui.q) + '"' : '') + (f ? ' in ' + (f === 'overdue' ? 'Overdue' : groupLabel(f)) : '') + '.</p>';
-  else h += '<div class="slist">' + list.map(function (x) { return srow(x, false); }).join('') + '</div>';
+  else h += '<div class="slist">' + shead() + list.map(function (x) { return srow(x, false); }).join('') + '</div>';
   if (f || state.ui.q) h += '<div class="list-foot"><span>Showing ' + list.length + ' of ' + c.total + '</span><button type="button" class="btn ghost sm" data-action="filter" data-f="" data-clear="1">Show all</button></div>';
   h += '</section>';
   var checks = all.filter(function (x) { return x.checks.length; });
@@ -1382,7 +1466,7 @@ function viewSettings(p) {
       '<button type="button" class="btn danger" data-action="delete-project"' + (n ? ' disabled title="Delete or move its submittals first"' : '') + '>Delete project</button></div>' +
       (n ? '<p class="muted" style="margin:0;font-size:13px">A project with submittals can\'t be deleted. Set it to Closed instead: it moves to the bottom of the project list.</p>' : '') : '') +
     '</form></section>';
-  return h + appCard() + sheetCard() + '</div>';
+  return h.replace('<div class="stack">', '<div class="stack settings-grid">') + appCard() + sheetCard() + '</div>';
 }
 /** PM suggestions: the PMs already on projects, and the team members whose title says project manager. */
 function pmNames() {
@@ -1402,7 +1486,7 @@ function appCard() {
     '</div><div class="form-err" id="appErr" role="alert"></div><div class="btnrow"><button type="submit" class="btn">Save settings</button></div></form></section>';
 }
 function previewCard() {
-  return '<section class="card" id="connCard"><div class="card-head"><div><h2>Preview</h2><p>This copy runs inside Claude and keeps your changes in this browser only.</p></div></div>' +
+  return '<section class="card wide" id="connCard"><div class="card-head"><div><h2>Preview</h2><p>This copy runs inside Claude and keeps your changes in this browser only.</p></div></div>' +
     '<p style="margin:0 0 12px;color:var(--ink-2)">The GitHub version saves every change to your Google Sheet, so the office and the field see the same log. Use it for real entries.</p>' +
     '<div class="btnrow"><button type="button" class="btn" data-action="reset-preview">Reset to the workbook data</button></div>' +
     '<p class="muted" style="margin:10px 0 0;font-size:13px">Resetting puts the 12 projects and 114 submittals from Submittal_Control_Master.xlsx back, and removes what you changed here.</p></section>';
@@ -1416,7 +1500,7 @@ function sheetCard() {
     '<dt>Last loaded</dt><dd>' + esc(state.loadedAt ? timeAgo(state.loadedAt) : 'not yet') + '</dd>' +
     '<dt>Waiting to save</dt><dd>' + state.outbox.length + ' ' + plural(state.outbox.length, 'change') + '</dd>' +
     '<dt>Web app URL</dt><dd class="cond">' + esc(c.url) + '</dd><dt>Access key</dt><dd class="cond" id="keyShown">' + esc(mask) + '</dd>';
-  return '<section class="card" id="connCard"><div class="card-head"><div><h2>Connection</h2><p>Every change is saved to the Google Sheet. This device keeps a copy for when you are offline.</p></div></div>' +
+  return '<section class="card wide" id="connCard"><div class="card-head"><div><h2>Connection</h2><p>Every change is saved to the Google Sheet. This device keeps a copy for when you are offline.</p></div></div>' +
     '<dl class="kv">' + rows + '</dl>' +
     (state.sync.msg && (state.sync.state === 'error' || state.sync.state === 'offline') ? '<p class="form-err" style="margin:12px 0 0">' + esc(state.sync.msg) + '</p>' : '') +
     '<div class="btnrow" style="margin-top:16px"><button type="button" class="btn" data-action="reload">Reload from the sheet</button>' +
@@ -1437,7 +1521,8 @@ function openModal(spec) {
   f.innerHTML = '<div class="fields">' + spec.body + '<div class="form-err" id="formErr" role="alert"></div></div>' +
     '<div class="form-actions">' + (spec.onDelete ? '<button type="button" class="btn danger" data-action="form-delete">' + esc(spec.deleteLabel || 'Delete') + '</button>' : '') +
     '<div class="r">' + (spec.readOnly ? '<button type="button" class="btn primary" data-action="close-modal">Close</button>' :
-      '<button type="button" class="btn" data-action="close-modal">Cancel</button><button type="submit" class="btn primary">' + esc(spec.submit || 'Save') + '</button>') + '</div></div>';
+      '<button type="button" class="btn" data-action="close-modal">Cancel</button>' + (spec.alt ? '<button type="button" class="btn" data-action="form-alt">' + esc(spec.alt) + '</button>' : '') +
+      '<button type="submit" class="btn primary">' + esc(spec.submit || 'Save') + '</button>') + '</div></div>';
   $('#modal').hidden = false;
   f.scrollTop = 0;
   document.body.style.overflow = 'hidden';
@@ -1499,7 +1584,7 @@ function formSubmittal(id, pid) {
     body += '<div class="sstrip">' + strip + '</div>';
     if (x.checks.length) body += '<div class="form-note warn">' + x.checks.map(esc).join('<br>') + '</div>';
   }
-  if (edit) body += quickActions(x, s);
+  if (edit) body += quickActions(x, s) + (x && !PREVIEW ? pdfAction(x) : '');
   body += '<div class="fields pair" style="grid-column:1/-1">' +
     fieldHtml({ name: 'subNo', label: 'Sub #', value: s.subNo === '' ? '' : fmtSub(s.subNo), inputmode: 'decimal', disabled: dis }) +
     fieldHtml({ name: 'rev', label: 'Rev.', value: s.rev === '' ? '' : fmtRev(s.rev), inputmode: 'numeric', disabled: dis }) + '</div>' +
@@ -1524,7 +1609,9 @@ function formSubmittal(id, pid) {
     deleteLabel: 'Delete submittal',
     onDelete: x && edit ? function () { commit([del('submittals', s.id)], 'Submittal ' + fmtSub(s.subNo) + ' deleted'); } : null,
     onMount: function (f) { liveSubmittal(f, x, s); },
-    onSubmit: function (f) { return saveSubmittal(f, x, s); }
+    onSubmit: function (f) { return saveSubmittal(f, x, s); },
+    alt: !x && edit && !PREVIEW && pdfOk() ? 'Add and make PDF' : '',
+    onAlt: function (f) { var res = saveSubmittal(f, x, s); if (typeof res === 'string') { showFormErr(res); return; } if (state.lastAdded) formPdf(state.lastAdded); }
   });
 }
 function quickActions(x, s) {
@@ -1639,6 +1726,7 @@ function saveSubmittal(f, x, s) {
   var ops = [];
   if (!x) {
     var id = uid('s');
+    state.lastAdded = id;
     ops.push(add('submittals', Object.assign({ id: id }, nx)));
     var hx = historyFor({}, nx, true);
     if (hx) ops.push(add('history', histRow(id, nx, hx)));
@@ -1691,6 +1779,251 @@ function formHistory(hid, sid, kind) {
       if (x) { formSubmittal(x.s.id); return false; }
     }
   });
+}
+/* ----- submittal PDF: your own form tab, filled in, printed by Google -----
+   The form is a tab in the Google Sheet whose name starts with "Form". Its cells hold placeholders:
+   {{Sub #}}, {{Date: MMMM d, yyyy}} (a date and its format), {{Remarks: For approval}} (a field the
+   form asks for, with what it starts as), {{X if Type = Shop Drawing}} or {{☒ if Type = Sample else ☐}}
+   (a mark), and a checkbox cell can carry the note {{Type = Sample}}. This page works out each value;
+   the script fills a copy of the tab and Google prints it, so the PDF is the tab. */
+function pdfOk() { var v = state.server.version; return !!v && verCmp(v, PDF_SINCE) >= 0; }
+var PH_FIELDS = {
+  project: ['projectname', 'project', 'jobname', 'job'],
+  projectNo: ['projectno', 'projectnumber', 'projectnum', 'projno', 'jobno', 'jobnumber'],
+  gc: ['gc', 'gcrecipient', 'recipient', 'generalcontractor'],
+  estimator: ['estimator'], pm: ['pm', 'projectmanager'], company: ['company'],
+  subNo: ['sub', 'subno', 'subnumber', 'submittalno', 'submittalnumber'],
+  rev: ['rev', 'revno', 'revision', 'revisionno'],
+  description: ['description', 'submittaldescription', 'desc'],
+  type: ['type', 'submittaltype'],
+  spec: ['spec', 'specsection', 'section', 'specificationsection'],
+  vendor: ['vendor', 'subcontractorvendor', 'manufacturer', 'supplier'],
+  dateSent: ['datesent', 'datesenttogc', 'sentdate'],
+  via: ['via', 'sentvia'],
+  status: ['status', 'reviewstatus'],
+  dateReturned: ['datereturned', 'returneddate'],
+  comments: ['comments', 'comment'],
+  date: ['date', 'today', 'submittaldate', 'transmittaldate'],
+  preparedBy: ['preparedby', 'submittedby'],
+  title: ['title', 'preparedbytitle', 'jobtitle']
+};
+var PH_LABEL = { project: 'Project name', projectNo: 'Project No.', gc: 'GC / recipient', estimator: 'Estimator', pm: 'PM', company: 'Company',
+  subNo: 'Sub #', rev: 'Rev.', description: 'Description', type: 'Submittal type', spec: 'Spec section', vendor: 'Subcontractor / vendor',
+  dateSent: 'Date sent to GC', via: 'Sent via', status: 'Review status', dateReturned: 'Date returned', comments: 'Comments' };
+var PH_KEY = {};
+Object.keys(PH_FIELDS).forEach(function (f) { PH_FIELDS[f].forEach(function (k) { PH_KEY[k] = f; }); });
+function phKey(s) { return String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''); }
+function phRef(name) { var k = phKey(name); return PH_KEY[k] ? { field: PH_KEY[k] } : { ask: k, label: String(name || '').trim() }; }
+function parsePh(raw) {
+  var t = String(raw || '').trim();
+  var m = /^(?:(.*?)\s+)?if\s+(.+?)\s*(?:=|\bis\b)\s*(.+?)(?:\s+else\s+(.*))?$/i.exec(t);
+  if (m) return { kind: 'cond', raw: raw, mark: m[1] === undefined ? 'X' : m[1].trim(), ref: phRef(m[2]), value: m[3].trim(), alt: (m[4] || '').trim() };
+  var c = /^([^:]+?)\s*:\s*([\s\S]*)$/.exec(t), name = c ? c[1] : t, opt = c ? c[2].trim() : '';
+  var r = phRef(name);
+  return r.field ? { kind: 'field', raw: raw, ref: r, opt: opt } : { kind: 'ask', raw: raw, ref: r, dflt: opt };
+}
+function parseCheck(raw) {   // the note on a checkbox cell: {{Type = Sample}}
+  var m = /^(.+?)\s*(?:=|\bis\b)\s*(.+)$/i.exec(String(raw || '').trim());
+  return m ? { kind: 'cond', raw: raw, ref: phRef(m[1]), value: m[2].trim() } : null;
+}
+/** A placeholder's value: text, or a date the script writes as a date (or in the format given after the colon). */
+function phValue(ref, opt, ctx) {
+  if (ref.ask !== undefined) return ctx.ask[ref.ask] !== undefined ? ctx.ask[ref.ask] : '';
+  var p = ctx.p, s = ctx.s, f = ref.field, v;
+  if (f === 'date' || f === 'dateSent' || f === 'dateReturned') {
+    var iso = f === 'date' ? ctx.date : s[f];
+    return isIso(iso) ? { date: iso, fmt: opt } : '';
+  }
+  if (f === 'project') v = p.name; else if (f === 'projectNo') v = p.number; else if (f === 'gc') v = p.gc;
+  else if (f === 'estimator') v = p.estimator; else if (f === 'pm') v = p.pm; else if (f === 'company') v = p.company;
+  else if (f === 'subNo') v = s.subNo === '' ? '' : fmtSub(s.subNo);
+  else if (f === 'rev') v = s.rev === '' ? '' : fmtRev(s.rev);
+  else if (f === 'preparedBy') v = ctx.by; else if (f === 'title') v = ctx.title;
+  else v = s[f];
+  v = str(v).trim();
+  return v === '' ? opt : v;   // after the colon: what to write when it is blank
+}
+function sameWord(a, b) { var x = phKey(a).replace(/s$/, ''), y = phKey(b).replace(/s$/, ''); return x !== '' && x === y; }   // "Shop Drawings" = "Shop Drawing"
+function condHolds(ph, ctx) { var v = phValue(ph.ref, '', ctx); return sameWord(v && typeof v === 'object' ? v.date : v, ph.value); }
+function pdfValues(fm, ctx) {
+  var out = {};
+  fm.fields.forEach(function (raw) {
+    var ph = parsePh(raw);
+    out[raw] = ph.kind === 'cond' ? (condHolds(ph, ctx) ? ph.mark : ph.alt) : phValue(ph.ref, ph.kind === 'field' ? ph.opt : '', ctx);
+  });
+  fm.checks.forEach(function (raw) { var ph = parseCheck(raw); if (ph) out['check:' + raw] = condHolds(ph, ctx); });
+  return out;
+}
+/** What the dialog shows for a form: which app fields it uses, and what it has to ask. */
+function pdfNeeds(fm) {
+  var n = { date: false, by: false, title: false, asks: [], fields: [] }, seen = {};
+  function see(ph) {
+    if (!ph) return;
+    var ref = ph.ref;
+    if (ref.field === 'date') n.date = true;
+    else if (ref.field === 'preparedBy') n.by = true;
+    else if (ref.field === 'title') { n.by = true; n.title = true; }
+    else if (ref.field) { if (n.fields.indexOf(ref.field) < 0) n.fields.push(ref.field); }
+    else if (ref.ask) {
+      var a = seen[ref.ask];
+      if (!a) { a = seen[ref.ask] = { key: ref.ask, label: ref.label, dflt: '', choices: [] }; n.asks.push(a); }
+      if (ph.kind === 'ask' && ph.dflt && !a.dflt) a.dflt = ph.dflt;
+      if (ph.kind === 'cond' && ph.value && !a.choices.some(function (c) { return sameWord(c, ph.value); })) a.choices.push(ph.value);
+    }
+  }
+  fm.fields.forEach(function (raw) { see(parsePh(raw)); });
+  fm.checks.forEach(function (raw) { see(parseCheck(raw)); });
+  var order = Object.keys(PH_LABEL);
+  n.fields.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+  return n;
+}
+function pdfAction(x) {
+  var ok = pdfOk();
+  return '<div class="qa"><span class="label">Submittal PDF</span><div class="btnrow"><button type="button" class="btn sm" data-action="pdf-sub" data-id="' + esc(x.s.id) + '"' + (ok ? '' : ' disabled') + '>' +
+    ICON.doc + 'Make PDF from your form</button></div>' +
+    (ok ? '' : '<div class="hint">Needs the 1.3 script in the Google Sheet. The README says how (Updating from 1.2).</div>') + '</div>';
+}
+function pdfName(p, s) {
+  var n = [str(p.number).replace(/^#/, ''), 'Submittal ' + fmtSub(s.subNo) + ' Rev ' + fmtRev(s.rev), str(s.description)]
+    .filter(function (x) { return x.trim(); }).join(' - ');
+  return n.replace(/[\\\/:*?"<>|#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) + '.pdf';
+}
+function downloadPdf(b64, name) {
+  try {
+    var bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    return true;
+  } catch (e) { return false; }
+}
+function pdfMem() {
+  var m = store.get(KEYS.pdf);
+  m = m && typeof m === 'object' ? m : {};
+  ['form', 'titles', 'ask'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
+  return m;
+}
+function teamTitle(name) { var k = keyOf(name), t = state.data.lists.team.filter(function (x) { return keyOf(x.name) === k; })[0]; return t ? t.title : ''; }
+/** The form to start with: the one used last for this project, else the one named for its company. */
+function pickForm(forms, p, mem) {
+  var last = mem.form[p.id];
+  if (last && forms.some(function (f) { return f.name === last; })) return last;
+  var co = companyOf(p.company);
+  if (co) {
+    var hit = forms.filter(function (f) { var n = ' ' + companyKey(f.name) + ' '; return co.match.some(function (k) { return k && n.indexOf(' ' + k + ' ') >= 0; }); })[0];
+    if (hit) return hit.name;
+  }
+  return forms[0].name;
+}
+function noFormHtml() {
+  var url = state.server.sheetUrl;
+  return '<div class="form-note"><b>Your Google Sheet has no form tab yet.</b><br>Open the Google Sheet that has your submittal form, right-click the form\'s tab and choose ' +
+    'Copy to &gt; Existing spreadsheet &gt; the Submittal Control sheet. Rename the copy so its name starts with Form, and type placeholders such as ' +
+    '{{Project Name}} and {{Sub #}} in the cells the app should fill in. The README lists them under Submittal PDF.' +
+    (url ? '<br><a href="' + esc(url) + '" target="_blank" rel="noopener">Open the Submittal Control sheet</a>' : '') + '</div>';
+}
+var pdfSt = null;
+function startPdf(id) {
+  var f = $('#modalForm');
+  if (form.spec && f && formDirty()) {   // the PDF uses the saved submittal: save what was typed first
+    var res = form.spec.onSubmit(f);
+    if (typeof res === 'string') { showFormErr(res); return; }
+  }
+  formPdf(id);
+}
+function formPdf(id) {
+  var x = model().byId[id];
+  if (!x || !x.p) { toast('That submittal is gone, or has no project.'); return; }
+  var st = pdfSt = { x: x, mem: pdfMem(), forms: null, pdf: null, cur: '', need: null, draft: null, spec: null };
+  var spec = st.spec = {
+    title: 'Submittal PDF · ' + fmtSub(x.s.subNo) + ' Rev ' + fmtRev(x.s.rev), submit: 'Make PDF',
+    body: '<div class="form-note">' + esc(subRef(x.s) + ' · ' + (x.s.description || 'No description')) + '<br>' + esc(x.p.name) + '</div>' +
+      '<div class="fields" id="pdfBox" style="grid-column:1/-1"><div class="hint">Reading the form tabs in your Google Sheet...</div></div>',
+    onMount: function (f) {
+      var sb = $('button[type="submit"]', f);
+      sb.disabled = true;
+      call('forms', {}, { timeout: 45000 }).then(function (res) {
+        if (form.spec !== spec) return;
+        gotServer({ version: res.version, sheetUrl: res.sheetUrl });
+        st.forms = res.forms || []; st.pdf = res.pdf || {};
+        if (!st.forms.length) { $('#pdfBox', f).innerHTML = noFormHtml(); sb.hidden = true; return; }
+        st.cur = pickForm(st.forms, x.p, st.mem);
+        drawPdf(f);
+        sb.disabled = false;
+      }, function (e) {
+        if (form.spec !== spec) return;
+        $('#pdfBox', f).innerHTML = '<div class="form-note warn">' + esc(e.message || 'Could not read the form tabs.') + '</div>';
+        sb.hidden = true;
+      });
+    },
+    onSubmit: function (f) {
+      if (!st.forms || !st.forms.length) return false;
+      var fm = pdfForm(), ctx = pdfCtx(f);
+      if (st.need.date && !isIso(ctx.date)) return 'Pick the date for the form.';
+      var name = pdfName(x.p, x.s), sb = $('button[type="submit"]', f);
+      form.busy = true; sb.disabled = true; sb.textContent = 'Making the PDF...';
+      call('pdf', { form: fm.name, values: pdfValues(fm, ctx) }, { timeout: 120000 }).then(function (res) {
+        form.busy = false;
+        rememberPdf(st, fm, ctx);
+        var ok = downloadPdf(res.pdf, name);
+        if (form.spec === spec) formSubmittal(x.s.id);
+        toast(ok ? 'PDF downloaded: ' + name : 'The PDF was made, but this browser blocked the download.', 5000);
+      }, function (e) {
+        form.busy = false;
+        if (form.spec !== spec) return;
+        sb.disabled = false; sb.textContent = 'Make PDF';
+        showFormErr(e.message || 'Could not make the PDF.');
+      });
+      return false;
+    }
+  };
+  openModal(spec);
+}
+function pdfForm() { var st = pdfSt; return st.forms.filter(function (z) { return z.name === st.cur; })[0] || st.forms[0]; }
+function pdfCtx(f) {   // what the dialog holds now
+  var st = pdfSt, g = function (n) { var el = $('[name="' + n + '"]', f); return el ? el.value.trim() : undefined; }, ask = {};
+  (st.need ? st.need.asks : []).forEach(function (a, i) { var v = g('ask_' + i); if (v !== undefined) ask[a.key] = v; });
+  return { p: st.x.p, s: st.x.s, date: g('pdfDate'), by: g('pdfBy'), title: g('pdfTitle'), ask: ask };
+}
+function drawPdf(f) {
+  var st = pdfSt, fm = pdfForm(), need = st.need = pdfNeeds(fm), was = st.draft || { ask: {} }, x = st.x, mem = st.mem;
+  var askMem = mem.ask[x.p.id] || {}, h = '';
+  if (st.forms.length > 1) h += fieldHtml({ name: 'pdfForm', label: 'Form', type: 'select', value: fm.name, options: st.forms.map(function (z) { return z.name; }), full: true });
+  if (need.fields.length) {
+    var ctx0 = { p: x.p, s: x.s, date: today(), by: '', title: '', ask: {} };
+    h += '<div class="field full"><span class="label">Filled in from the app</span><dl class="pdf-sum">' + need.fields.map(function (k) {
+      var v = phValue({ field: k }, '', ctx0), t = v && typeof v === 'object' ? fmtDate(v.date) : v;
+      return '<dt>' + esc(PH_LABEL[k] || k) + '</dt><dd' + (t ? '' : ' class="blank"') + '>' + esc(t || 'blank') + '</dd>';
+    }).join('') + '</dl><div class="hint">Change these in the submittal, or in the project\'s Settings.</div></div>';
+  }
+  if (need.date) h += fieldHtml({ name: 'pdfDate', label: 'Date on the form', type: 'date', value: was.date || today() });
+  var by = was.by !== undefined ? was.by : mem.by || state.me || '';
+  if (need.by) h += fieldHtml({ name: 'pdfBy', label: 'Prepared by', value: by, list: state.data.lists.team.map(function (t) { return t.name; }) });
+  if (need.title) h += fieldHtml({ name: 'pdfTitle', label: 'Title', value: was.title !== undefined ? was.title : mem.titles[keyOf(by)] || teamTitle(by) });
+  need.asks.forEach(function (a, i) {
+    var v = was.ask[a.key] !== undefined ? was.ask[a.key] : askMem[a.key] !== undefined ? askMem[a.key] : a.dflt;
+    if (a.choices.length) {
+      var opts = [{ value: '', label: 'None' }].concat(withCurrent(a.choices, v).map(function (c) { return { value: c, label: c }; }));
+      h += fieldHtml({ name: 'ask_' + i, label: a.label, type: 'select', value: v, options: opts });
+    } else {
+      var long = /remark|comment|note|description|scope|message|instruction/i.test(a.label);
+      h += fieldHtml({ name: 'ask_' + i, label: a.label, type: long ? 'textarea' : 'text', value: v, full: long, rows: 2 });
+    }
+  });
+  var o = st.pdf || {};
+  h += '<div class="hint pdf-print">Google prints it as File &gt; Print would: ' + esc([o.paper, o.orientation, o.scale, o.margins ? o.margins + ' margins' : ''].filter(Boolean).join(', ')) +
+    '. Change that on the Settings tab of the Google Sheet.</div>';
+  $('#pdfBox', f).innerHTML = h;
+}
+function rememberPdf(st, fm, ctx) {
+  var m = pdfMem(), pid = st.x.p.id;
+  m.form[pid] = fm.name;
+  if (ctx.by) { m.by = ctx.by; if (ctx.title !== undefined) m.titles[keyOf(ctx.by)] = ctx.title; }
+  m.ask[pid] = Object.assign(m.ask[pid] || {}, ctx.ask);
+  store.set(KEYS.pdf, m);
 }
 function formNewProject() {
   var d = state.data, gcs = uniq(d.projects.map(function (x) { return x.gc; })), ests = uniq(d.lists.estimators.concat(d.projects.map(function (x) { return x.estimator; })));
@@ -1919,6 +2252,12 @@ document.addEventListener('click', function (e) {
   else if (a === 'new-project') formNewProject();
   else if (a === 'filter') { state.ui.f = el.dataset.clear ? '' : state.ui.f === el.dataset.f ? '' : el.dataset.f; if (el.dataset.clear) state.ui.q = ''; render(); }
   else if (a === 'af') { state.ui.af = el.dataset.f; render(); }
+  else if (a === 'pane-filter') {
+    var pf = el.dataset.f;
+    state.ui.f = r.tab === 'log' && state.ui.f === pf ? '' : pf;
+    state.ui.q = '';
+    go(hashOf({ view: 'project', pid: r.pid, tab: 'log' }));
+  }
   else if (a === 'attn') { state.ui.attn = el.dataset.v; state.ui.attnAll = false; saveUi(); render(); }
   else if (a === 'attn-all') { state.ui.attnAll = !state.ui.attnAll; render(); }
   else if (a === 'co-filter' || a === 'pm-filter') {
@@ -1928,6 +2267,8 @@ document.addEventListener('click', function (e) {
   }
   else if (a === 'clear-filters') { state.ui.coFilter = null; state.ui.pmFilter = null; render(); }
   else if (a === 'qa') quickFill(el);
+  else if (a === 'pdf-sub') startPdf(el.dataset.id);
+  else if (a === 'form-alt') { var alt = form.spec && form.spec.onAlt; if (alt && !form.busy) { showFormErr(''); alt($('#modalForm')); } }
   else if (a === 'log-hist') {
     if (formDirty()) { showFormErr('Save or cancel your changes to the submittal first.'); return; }
     formHistory(null, el.dataset.id, el.dataset.kind);
@@ -1990,6 +2331,8 @@ document.addEventListener('submit', function (e) {
 });
 document.addEventListener('input', function (e) {
   var id = e.target.id;
+  if (id === 'f_pdfTitle') e.target.dataset.typed = '1';
+  if (id === 'f_pdfBy') { var tt = $('#f_pdfTitle'), tl = teamTitle(e.target.value); if (tt && !tt.dataset.typed && tl) tt.value = tl; }
   if (id === 'pSearch' || id === 'qSearch') {
     if (id === 'pSearch') state.ui.pSearch = e.target.value; else state.ui.q = e.target.value;
     var pos = e.target.selectionStart;
@@ -1998,6 +2341,7 @@ document.addEventListener('input', function (e) {
   }
 });
 document.addEventListener('change', function (e) {
+  if (e.target.id === 'f_pdfForm' && pdfSt && form.spec === pdfSt.spec) { var mf = $('#modalForm'); pdfSt.draft = pdfCtx(mf); pdfSt.cur = e.target.value; drawPdf(mf); return; }
   if (e.target.id === 'sortSel') { state.ui.sort = e.target.value; saveUi(); render(); var s = $('#sortSel'); if (s) s.focus(); }
 });
 document.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'closedGroup') state.ui.showClosed = e.target.open; }, true);
