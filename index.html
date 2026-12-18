@@ -534,7 +534,7 @@ details summary { cursor: pointer; font-weight: 700; }
 var CONFIG = { mode: 'live' };   // the preview copy has mode 'preview' and the workbook's data in SEED
 var SEED = null;
 var PREVIEW = CONFIG.mode === 'preview' && !!SEED;
-var SCHEMA = { app: 'submittal-control', version: '1.3.0', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
+var SCHEMA = { app: 'submittal-control', version: '1.3.1', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
 var PM_SINCE = '1.1.0';   // the first script version that keeps a PM
 var PDF_SINCE = '1.3.0';   // the first that makes a submittal PDF from your form tab
 var KEYS = { conn: 'sc.conn.v1', cache: 'sc.cache.v1', outbox: 'sc.outbox.v1', ui: 'sc.ui.v1', me: 'sc.me.v1', preview: 'sc.preview.v1', pdf: 'sc.pdf.v1' };
@@ -1783,8 +1783,9 @@ function formHistory(hid, sid, kind) {
 /* ----- submittal PDF: your own form tab, filled in, printed by Google -----
    The form is a tab in the Google Sheet whose name starts with "Form". Its cells hold placeholders:
    {{Sub #}}, {{Date: MMMM d, yyyy}} (a date and its format), {{Remarks: For approval}} (a field the
-   form asks for, with what it starts as), {{X if Type = Shop Drawing}} or {{☒ if Type = Sample else ☐}}
-   (a mark), and a checkbox cell can carry the note {{Type = Sample}}. This page works out each value;
+   form asks for, with what it starts as), {{X if Type = Shop Drawing}}, {{X if Rev. is not 00}} or
+   {{☒ if Type = Sample else ☐}} (a mark), {{Attachment 1}}, {{Attachment 2}}... (one box, a line each),
+   and a checkbox cell can carry the note {{Type = Sample}}. This page works out each value;
    the script fills a copy of the tab and Google prints it, so the PDF is the tab. */
 function pdfOk() { var v = state.server.version; return !!v && verCmp(v, PDF_SINCE) >= 0; }
 var PH_FIELDS = {
@@ -1816,15 +1817,18 @@ function phKey(s) { return String(s || '').toLowerCase().replace(/&/g, 'and').re
 function phRef(name) { var k = phKey(name); return PH_KEY[k] ? { field: PH_KEY[k] } : { ask: k, label: String(name || '').trim() }; }
 function parsePh(raw) {
   var t = String(raw || '').trim();
-  var m = /^(?:(.*?)\s+)?if\s+(.+?)\s*(?:=|\bis\b)\s*(.+?)(?:\s+else\s+(.*))?$/i.exec(t);
-  if (m) return { kind: 'cond', raw: raw, mark: m[1] === undefined ? 'X' : m[1].trim(), ref: phRef(m[2]), value: m[3].trim(), alt: (m[4] || '').trim() };
+  var m = /^(?:(.*?)\s+)?if\s+(.+?)\s*(!=|<>|=|\bis\s+not\b|\bis\b)\s*(.+?)(?:\s+else\s+(.*))?$/i.exec(t);
+  if (m) return { kind: 'cond', raw: raw, mark: m[1] === undefined ? 'X' : m[1].trim(), ref: phRef(m[2]), neg: isNot(m[3]), value: m[4].trim(), alt: (m[5] || '').trim() };
   var c = /^([^:]+?)\s*:\s*([\s\S]*)$/.exec(t), name = c ? c[1] : t, opt = c ? c[2].trim() : '';
   var r = phRef(name);
-  return r.field ? { kind: 'field', raw: raw, ref: r, opt: opt } : { kind: 'ask', raw: raw, ref: r, dflt: opt };
+  if (r.field) return { kind: 'field', raw: raw, ref: r, opt: opt };
+  var nm = /^(.*?[^\d\s#])\s*#?\s*(\d{1,2})$/.exec(r.label);   // Attachment 1, Attachment 2...: one box, a line each
+  return { kind: 'ask', raw: raw, ref: r, dflt: opt, line: nm ? { key: phKey(nm[1]), label: nm[1].trim(), n: +nm[2] } : null };
 }
+function isNot(op) { return /^(!=|<>)$|^is\s+not$/i.test(String(op).trim()); }
 function parseCheck(raw) {   // the note on a checkbox cell: {{Type = Sample}}
-  var m = /^(.+?)\s*(?:=|\bis\b)\s*(.+)$/i.exec(String(raw || '').trim());
-  return m ? { kind: 'cond', raw: raw, ref: phRef(m[1]), value: m[2].trim() } : null;
+  var m = /^(.+?)\s*(!=|<>|=|\bis\s+not\b|\bis\b)\s*(.+)$/i.exec(String(raw || '').trim());
+  return m ? { kind: 'cond', raw: raw, ref: phRef(m[1]), neg: isNot(m[2]), value: m[3].trim() } : null;
 }
 /** A placeholder's value: text, or a date the script writes as a date (or in the format given after the colon). */
 function phValue(ref, opt, ctx) {
@@ -1844,19 +1848,30 @@ function phValue(ref, opt, ctx) {
   return v === '' ? opt : v;   // after the colon: what to write when it is blank
 }
 function sameWord(a, b) { var x = phKey(a).replace(/s$/, ''), y = phKey(b).replace(/s$/, ''); return x !== '' && x === y; }   // "Shop Drawings" = "Shop Drawing"
-function condHolds(ph, ctx) { var v = phValue(ph.ref, '', ctx); return sameWord(v && typeof v === 'object' ? v.date : v, ph.value); }
-function pdfValues(fm, ctx) {
-  var out = {};
+function condHolds(ph, ctx) {
+  var v = phValue(ph.ref, '', ctx), t = v && typeof v === 'object' ? v.date : v;
+  if (ph.neg) return phKey(t) !== '' && !sameWord(t, ph.value);   // "is not": a blank holds neither way
+  return sameWord(t, ph.value);
+}
+function linesOf(text) { return String(text || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); }
+function pdfValues(fm, ctx, need) {
+  var out = {}, lists = (need && need.lists) || {};
   fm.fields.forEach(function (raw) {
     var ph = parsePh(raw);
-    out[raw] = ph.kind === 'cond' ? (condHolds(ph, ctx) ? ph.mark : ph.alt) : phValue(ph.ref, ph.kind === 'field' ? ph.opt : '', ctx);
+    if (ph.kind === 'ask' && ph.line && lists[ph.line.key]) out[raw] = linesOf(ctx.ask[ph.line.key])[ph.line.n - 1] || '';
+    else out[raw] = ph.kind === 'cond' ? (condHolds(ph, ctx) ? ph.mark : ph.alt) : phValue(ph.ref, ph.kind === 'field' ? ph.opt : '', ctx);
   });
   fm.checks.forEach(function (raw) { var ph = parseCheck(raw); if (ph) out['check:' + raw] = condHolds(ph, ctx); });
   return out;
 }
 /** What the dialog shows for a form: which app fields it uses, and what it has to ask. */
 function pdfNeeds(fm) {
-  var n = { date: false, by: false, title: false, asks: [], fields: [] }, seen = {};
+  var n = { date: false, by: false, title: false, asks: [], fields: [], lists: {} }, seen = {}, nums = {};
+  var phs = fm.fields.map(parsePh).concat(fm.checks.map(parseCheck));
+  phs.forEach(function (ph) {   // numbered boxes become one list when there are at least two of them
+    if (ph && ph.kind === 'ask' && ph.line) (nums[ph.line.key] = nums[ph.line.key] || {})[ph.line.n] = 1;
+  });
+  Object.keys(nums).forEach(function (k) { if (Object.keys(nums[k]).length > 1) n.lists[k] = Math.max.apply(null, Object.keys(nums[k]).map(Number)); });
   function see(ph) {
     if (!ph) return;
     var ref = ph.ref;
@@ -1864,15 +1879,17 @@ function pdfNeeds(fm) {
     else if (ref.field === 'preparedBy') n.by = true;
     else if (ref.field === 'title') { n.by = true; n.title = true; }
     else if (ref.field) { if (n.fields.indexOf(ref.field) < 0) n.fields.push(ref.field); }
-    else if (ref.ask) {
+    else if (ph.kind === 'ask' && ph.line && n.lists[ph.line.key]) {
+      if (!seen[ph.line.key]) { seen[ph.line.key] = { key: ph.line.key, label: /s$/i.test(ph.line.label) ? ph.line.label : ph.line.label + 's', dflt: '', choices: [], slots: n.lists[ph.line.key] }; n.asks.push(seen[ph.line.key]); }
+    } else if (ref.ask) {
       var a = seen[ref.ask];
       if (!a) { a = seen[ref.ask] = { key: ref.ask, label: ref.label, dflt: '', choices: [] }; n.asks.push(a); }
       if (ph.kind === 'ask' && ph.dflt && !a.dflt) a.dflt = ph.dflt;
       if (ph.kind === 'cond' && ph.value && !a.choices.some(function (c) { return sameWord(c, ph.value); })) a.choices.push(ph.value);
     }
   }
-  fm.fields.forEach(function (raw) { see(parsePh(raw)); });
-  fm.checks.forEach(function (raw) { see(parseCheck(raw)); });
+  phs.forEach(see);
+  n.asks.forEach(function (a) { a.long = !!a.slots || (!a.choices.length && /remark|comment|note|description|scope|message|instruction/i.test(a.label)); });
   var order = Object.keys(PH_LABEL);
   n.fields.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
   return n;
@@ -1886,7 +1903,7 @@ function pdfAction(x) {
 function pdfName(p, s) {
   var n = [str(p.number).replace(/^#/, ''), 'Submittal ' + fmtSub(s.subNo) + ' Rev ' + fmtRev(s.rev), str(s.description)]
     .filter(function (x) { return x.trim(); }).join(' - ');
-  return n.replace(/[\\\/:*?"<>|#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) + '.pdf';
+  return n.replace(/[\\\/:*?"<>|#]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140).replace(/[.\s]+$/, '') + '.pdf';
 }
 function downloadPdf(b64, name) {
   try {
@@ -1903,7 +1920,7 @@ function downloadPdf(b64, name) {
 function pdfMem() {
   var m = store.get(KEYS.pdf);
   m = m && typeof m === 'object' ? m : {};
-  ['form', 'titles', 'ask'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
+  ['form', 'titles', 'ask', 'sub'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
   return m;
 }
 function teamTitle(name) { var k = keyOf(name), t = state.data.lists.team.filter(function (x) { return keyOf(x.name) === k; })[0]; return t ? t.title : ''; }
@@ -1965,7 +1982,7 @@ function formPdf(id) {
       if (st.need.date && !isIso(ctx.date)) return 'Pick the date for the form.';
       var name = pdfName(x.p, x.s), sb = $('button[type="submit"]', f);
       form.busy = true; sb.disabled = true; sb.textContent = 'Making the PDF...';
-      call('pdf', { form: fm.name, values: pdfValues(fm, ctx) }, { timeout: 120000 }).then(function (res) {
+      call('pdf', { form: fm.name, values: pdfValues(fm, ctx, st.need) }, { timeout: 120000 }).then(function (res) {
         form.busy = false;
         rememberPdf(st, fm, ctx);
         var ok = downloadPdf(res.pdf, name);
@@ -1990,7 +2007,7 @@ function pdfCtx(f) {   // what the dialog holds now
 }
 function drawPdf(f) {
   var st = pdfSt, fm = pdfForm(), need = st.need = pdfNeeds(fm), was = st.draft || { ask: {} }, x = st.x, mem = st.mem;
-  var askMem = mem.ask[x.p.id] || {}, h = '';
+  var askMem = mem.ask[x.p.id] || {}, subMem = mem.sub[x.s.id] || {}, h = '';
   if (st.forms.length > 1) h += fieldHtml({ name: 'pdfForm', label: 'Form', type: 'select', value: fm.name, options: st.forms.map(function (z) { return z.name; }), full: true });
   if (need.fields.length) {
     var ctx0 = { p: x.p, s: x.s, date: today(), by: '', title: '', ask: {} };
@@ -1999,18 +2016,20 @@ function drawPdf(f) {
       return '<dt>' + esc(PH_LABEL[k] || k) + '</dt><dd' + (t ? '' : ' class="blank"') + '>' + esc(t || 'blank') + '</dd>';
     }).join('') + '</dl><div class="hint">Change these in the submittal, or in the project\'s Settings.</div></div>';
   }
-  if (need.date) h += fieldHtml({ name: 'pdfDate', label: 'Date on the form', type: 'date', value: was.date || today() });
   var by = was.by !== undefined ? was.by : mem.by || state.me || '';
   if (need.by) h += fieldHtml({ name: 'pdfBy', label: 'Prepared by', value: by, list: state.data.lists.team.map(function (t) { return t.name; }) });
   if (need.title) h += fieldHtml({ name: 'pdfTitle', label: 'Title', value: was.title !== undefined ? was.title : mem.titles[keyOf(by)] || teamTitle(by) });
+  if (need.date) h += fieldHtml({ name: 'pdfDate', label: 'Date on the form', type: 'date', value: was.date || today() });
   need.asks.forEach(function (a, i) {
-    var v = was.ask[a.key] !== undefined ? was.ask[a.key] : askMem[a.key] !== undefined ? askMem[a.key] : a.dflt;
+    var kept = a.long ? subMem : askMem;   // long boxes and lists belong to the submittal, short ones to the project
+    var v = was.ask[a.key] !== undefined ? was.ask[a.key] : kept[a.key] !== undefined ? kept[a.key] : a.dflt || (a.choices.length ? a.choices[0] : '');
     if (a.choices.length) {
       var opts = [{ value: '', label: 'None' }].concat(withCurrent(a.choices, v).map(function (c) { return { value: c, label: c }; }));
       h += fieldHtml({ name: 'ask_' + i, label: a.label, type: 'select', value: v, options: opts });
+    } else if (a.slots) {
+      h += fieldHtml({ name: 'ask_' + i, label: a.label, type: 'textarea', value: v, full: true, rows: Math.min(a.slots, 6), help: slotsHint(a, v), placeholder: 'One per line' });
     } else {
-      var long = /remark|comment|note|description|scope|message|instruction/i.test(a.label);
-      h += fieldHtml({ name: 'ask_' + i, label: a.label, type: long ? 'textarea' : 'text', value: v, full: long, rows: 2 });
+      h += fieldHtml({ name: 'ask_' + i, label: a.label, type: a.long ? 'textarea' : 'text', value: v, full: a.long, rows: 2 });
     }
   });
   var o = st.pdf || {};
@@ -2018,11 +2037,17 @@ function drawPdf(f) {
     '. Change that on the Settings tab of the Google Sheet.</div>';
   $('#pdfBox', f).innerHTML = h;
 }
+function slotsHint(a, v) {
+  var n = linesOf(v).length;
+  return n > a.slots ? 'The form has room for ' + a.slots + '; the rest won\'t print. Another form may have more lines.' : 'One per line. The form has room for ' + a.slots + '.';
+}
 function rememberPdf(st, fm, ctx) {
-  var m = pdfMem(), pid = st.x.p.id;
+  var m = pdfMem(), pid = st.x.p.id, sid = st.x.s.id, shortOnes = {}, longOnes = {};
   m.form[pid] = fm.name;
   if (ctx.by) { m.by = ctx.by; if (ctx.title !== undefined) m.titles[keyOf(ctx.by)] = ctx.title; }
-  m.ask[pid] = Object.assign(m.ask[pid] || {}, ctx.ask);
+  (st.need ? st.need.asks : []).forEach(function (a) { if (ctx.ask[a.key] !== undefined) (a.long ? longOnes : shortOnes)[a.key] = ctx.ask[a.key]; });
+  m.ask[pid] = Object.assign(m.ask[pid] || {}, shortOnes);
+  m.sub[sid] = Object.assign(m.sub[sid] || {}, longOnes);
   store.set(KEYS.pdf, m);
 }
 function formNewProject() {
@@ -2332,6 +2357,10 @@ document.addEventListener('submit', function (e) {
 document.addEventListener('input', function (e) {
   var id = e.target.id;
   if (id === 'f_pdfTitle') e.target.dataset.typed = '1';
+  if (/^f_ask_\d+$/.test(id) && pdfSt && pdfSt.need) {
+    var la = pdfSt.need.asks[+id.slice(6)];
+    if (la && la.slots) setHint($('#modalForm'), 'ask_' + id.slice(6), slotsHint(la, e.target.value), linesOf(e.target.value).length > la.slots ? 'warn' : '');
+  }
   if (id === 'f_pdfBy') { var tt = $('#f_pdfTitle'), tl = teamTitle(e.target.value); if (tt && !tt.dataset.typed && tl) tt.value = tl; }
   if (id === 'pSearch' || id === 'qSearch') {
     if (id === 'pSearch') state.ui.pSearch = e.target.value; else state.ui.q = e.target.value;
