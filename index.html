@@ -397,6 +397,10 @@ details.pmore[open] > .pgrid { margin-top: 10px; }
 .pdf-sum dd { margin: 0; overflow-wrap: anywhere; }
 .pdf-sum dd.blank { color: var(--warn); font-style: italic; }
 .pdf-print { grid-column: 1 / -1; }
+.fields .sub-head { grid-column: 1 / -1; border-top: 1px solid var(--rule); padding-top: 14px; margin-top: 2px; }
+.fields .sub-head b { display: block; font-size: 14px; }
+.pdf-save { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+.pdf-save input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--brand-text); }
 .hist { display: grid; }
 .hrow { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 2px 10px; padding: 9px 6px; margin-inline: -6px; border: 0; border-bottom: 1px solid var(--rule);
   background: transparent; text-align: left; border-radius: 6px; color: inherit; }
@@ -534,9 +538,9 @@ details summary { cursor: pointer; font-weight: 700; }
 var CONFIG = { mode: 'live' };   // the preview copy has mode 'preview' and the workbook's data in SEED
 var SEED = null;
 var PREVIEW = CONFIG.mode === 'preview' && !!SEED;
-var SCHEMA = { app: 'submittal-control', version: '1.3.2', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
+var SCHEMA = { app: 'submittal-control', version: '1.4.0', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
 var PM_SINCE = '1.1.0';   // the first script version that keeps a PM
-var PDF_SINCE = '1.3.0';   // the first that makes a submittal PDF from your form tab
+var PDF_SINCE = '1.4.0';   // PDFs and the project's form lines need this script: an older one prints at Google's defaults
 var KEYS = { conn: 'sc.conn.v1', cache: 'sc.cache.v1', outbox: 'sc.outbox.v1', ui: 'sc.ui.v1', me: 'sc.me.v1', preview: 'sc.preview.v1', pdf: 'sc.pdf.v1' };
 var STATUS = ['Active', 'On Hold', 'Closed'];
 var COMPANIES = [
@@ -665,7 +669,7 @@ function normData(raw) {
   return {
     projects: (raw.projects || []).map(function (p) {
       return { id: str(p.id), name: str(p.name), number: str(p.number), gc: str(p.gc), estimator: str(p.estimator), pm: str(p.pm).trim(), status: normStatus(p.status),
-        company: str(p.company).trim(), notes: str(p.notes), _row: +p._row || 0 };
+        company: str(p.company).trim(), notes: str(p.notes), attn: str(p.attn).trim(), address: str(p.address).trim(), preparedBy: str(p.preparedBy).trim(), _row: +p._row || 0 };
     }),
     submittals: (raw.submittals || []).map(function (s) {
       var o = { id: str(s.id), projectId: str(s.projectId), subNo: nv(s.subNo), rev: nv(s.rev), description: str(s.description), type: str(s.type),
@@ -1461,6 +1465,11 @@ function viewSettings(p) {
     fieldHtml({ prefix: 'p_', name: 'company', label: 'Company', type: 'select', value: curCo ? curCo.name : p.company, options: coOpts, disabled: !edit, help: 'Sets the colors of this project\'s pages.' }) +
     fieldHtml({ prefix: 'p_', name: 'status', label: 'Status', type: 'select', value: p.status, options: STATUS.map(function (s) { return { value: s, label: statusLabel(s) }; }), disabled: !edit }) +
     fieldHtml({ prefix: 'p_', name: 'notes', label: 'Notes', type: 'textarea', value: p.notes, full: true, disabled: !edit }) +
+    '<div class="sub-head"><b>On every submittal PDF</b><span class="hint">' + (pdfOk() ? 'Filled in on this project\'s submittal PDFs. You can still change them when you make one.' : esc(pdfOld())) + '</span></div>' +
+    fieldHtml({ prefix: 'p_', name: 'attn', label: 'Attn', value: p.attn, disabled: !edit || !pdfOk(), help: 'The GC\'s contact, for example David LaPlante - PE.' }) +
+    fieldHtml({ prefix: 'p_', name: 'preparedBy', label: 'Prepared by', value: p.preparedBy, list: state.data.lists.team.map(function (t) { return t.name; }), disabled: !edit || !pdfOk(),
+      help: 'The name on the form. The title comes from the Team list.' }) +
+    fieldHtml({ prefix: 'p_', name: 'address', label: 'Address', value: p.address, full: true, disabled: !edit || !pdfOk(), help: 'Under To and Attn on the form.' }) +
     '</div><div class="form-err" id="projectErr" role="alert"></div>' +
     (edit ? '<div class="btnrow"><button type="submit" class="btn primary">Save project</button>' +
       '<button type="button" class="btn danger" data-action="delete-project"' + (n ? ' disabled title="Delete or move its submittals first"' : '') + '>Delete project</button></div>' +
@@ -1806,6 +1815,8 @@ var PH_FIELDS = {
   comments: ['comments', 'comment'],
   date: ['date', 'today', 'submittaldate', 'transmittaldate'],
   preparedBy: ['preparedby', 'submittedby'],
+  attn: ['attn', 'attention', 'attnto', 'attentionto'],
+  address: ['address', 'gcaddress', 'toaddress', 'recipientaddress', 'mailingaddress'],
   title: ['title', 'preparedbytitle', 'jobtitle']
 };
 var PH_LABEL = { project: 'Project name', projectNo: 'Project No.', gc: 'GC / recipient', estimator: 'Estimator', pm: 'PM', company: 'Company',
@@ -1843,6 +1854,7 @@ function phValue(ref, opt, ctx) {
   else if (f === 'subNo') v = s.subNo === '' ? '' : fmtSub(s.subNo);
   else if (f === 'rev') v = s.rev === '' ? '' : fmtRev(s.rev);
   else if (f === 'preparedBy') v = ctx.by; else if (f === 'title') v = ctx.title;
+  else if (f === 'attn') v = ctx.attn; else if (f === 'address') v = ctx.address;
   else v = s[f];
   v = str(v).trim();
   return v === '' ? opt : v;   // after the colon: what to write when it is blank
@@ -1866,7 +1878,7 @@ function pdfValues(fm, ctx, need) {
 }
 /** What the dialog shows for a form: which app fields it uses, and what it has to ask. */
 function pdfNeeds(fm) {
-  var n = { date: false, by: false, title: false, asks: [], fields: [], lists: {} }, seen = {}, nums = {};
+  var n = { date: false, by: false, title: false, attn: false, address: false, asks: [], fields: [], lists: {} }, seen = {}, nums = {};
   var phs = fm.fields.map(parsePh).concat(fm.checks.map(parseCheck));
   phs.forEach(function (ph) {   // numbered boxes become one list when there are at least two of them
     if (ph && ph.kind === 'ask' && ph.line) (nums[ph.line.key] = nums[ph.line.key] || {})[ph.line.n] = 1;
@@ -1875,7 +1887,9 @@ function pdfNeeds(fm) {
   function see(ph) {
     if (!ph) return;
     var ref = ph.ref;
-    if (ref.field === 'date') n.date = true;
+    if (ref.field === 'attn') n.attn = true;
+    else if (ref.field === 'address') n.address = true;
+    else if (ref.field === 'date') n.date = true;
     else if (ref.field === 'preparedBy') n.by = true;
     else if (ref.field === 'title') { n.by = true; n.title = true; }
     else if (ref.field) { if (n.fields.indexOf(ref.field) < 0) n.fields.push(ref.field); }
@@ -1898,7 +1912,12 @@ function pdfAction(x) {
   var ok = pdfOk();
   return '<div class="qa"><span class="label">Submittal PDF</span><div class="btnrow"><button type="button" class="btn sm" data-action="pdf-sub" data-id="' + esc(x.s.id) + '"' + (ok ? '' : ' disabled') + '>' +
     ICON.doc + 'Make PDF from your form</button></div>' +
-    (ok ? '' : '<div class="hint">Needs the 1.3 script in the Google Sheet. The README says how (Updating from 1.2).</div>') + '</div>';
+    (ok ? '' : '<div class="hint">' + esc(pdfOld()) + '</div>') + '</div>';
+}
+function pdfOld() {
+  var v = state.server.version;
+  return 'Needs the ' + PDF_SINCE.replace(/\.0$/, '') + ' script in the Google Sheet' + (v ? ', which runs ' + v + ' now' : '') +
+    '. In Apps Script paste the new Code.gs, then Deploy > Manage deployments > pencil > Version: New version > Deploy.';
 }
 function pdfName(p, s) {
   var n = [str(p.number).replace(/^#/, ''), 'Submittal ' + fmtSub(s.subNo) + ' Rev ' + fmtRev(s.rev), str(s.description)]
@@ -1978,16 +1997,18 @@ function formPdf(id) {
     },
     onSubmit: function (f) {
       if (!st.forms || !st.forms.length) return false;
-      var fm = pdfForm(), ctx = pdfCtx(f);
+      var fm = pdfForm(), ctx = pdfCtx(f), save = $('#f_pdfSave', f), patch = pdfProjectPatch(f);
       if (st.need.date && !isIso(ctx.date)) return 'Pick the date for the form.';
+      if (!(save && save.checked && !$('#pdfSaveRow', f).hidden)) patch = {};
       var name = pdfName(x.p, x.s), sb = $('button[type="submit"]', f);
       form.busy = true; sb.disabled = true; sb.textContent = 'Making the PDF...';
       call('pdf', { form: fm.name, values: pdfValues(fm, ctx, st.need) }, { timeout: 120000 }).then(function (res) {
         form.busy = false;
         rememberPdf(st, fm, ctx);
+        if (Object.keys(patch).length) commit([upd('projects', x.p.id, patch)], '');
         var ok = downloadPdf(res.pdf, name);
         if (form.spec === spec) formSubmittal(x.s.id);
-        toast(ok ? 'PDF downloaded: ' + name : 'The PDF was made, but this browser blocked the download.', 5000);
+        toast((ok ? 'PDF downloaded: ' + name : 'The PDF was made, but this browser blocked the download.') + (Object.keys(patch).length ? ' Saved to the project too.' : ''), 5000);
       }, function (e) {
         form.busy = false;
         if (form.spec !== spec) return;
@@ -2003,7 +2024,7 @@ function pdfForm() { var st = pdfSt; return st.forms.filter(function (z) { retur
 function pdfCtx(f) {   // what the dialog holds now
   var st = pdfSt, g = function (n) { var el = $('[name="' + n + '"]', f); return el ? el.value.trim() : undefined; }, ask = {};
   (st.need ? st.need.asks : []).forEach(function (a, i) { var v = g('ask_' + i); if (v !== undefined) ask[a.key] = v; });
-  return { p: st.x.p, s: st.x.s, date: g('pdfDate'), by: g('pdfBy'), title: g('pdfTitle'), ask: ask };
+  return { p: st.x.p, s: st.x.s, date: g('pdfDate'), by: g('pdfBy'), title: g('pdfTitle'), attn: g('pdfAttn'), address: g('pdfAddress'), ask: ask };
 }
 function drawPdf(f) {
   var st = pdfSt, fm = pdfForm(), need = st.need = pdfNeeds(fm), was = st.draft || { ask: {} }, x = st.x, mem = st.mem;
@@ -2016,10 +2037,14 @@ function drawPdf(f) {
       return '<dt>' + esc(PH_LABEL[k] || k) + '</dt><dd' + (t ? '' : ' class="blank"') + '>' + esc(t || 'blank') + '</dd>';
     }).join('') + '</dl><div class="hint">Change these in the submittal, or in the project\'s Settings.</div></div>';
   }
-  var by = was.by !== undefined ? was.by : mem.by || state.me || '';
+  var by = was.by !== undefined ? was.by : x.p.preparedBy || mem.by || state.me || '';
   if (need.by) h += fieldHtml({ name: 'pdfBy', label: 'Prepared by', value: by, list: state.data.lists.team.map(function (t) { return t.name; }) });
   if (need.title) h += fieldHtml({ name: 'pdfTitle', label: 'Title', value: was.title !== undefined ? was.title : mem.titles[keyOf(by)] || teamTitle(by) });
   if (need.date) h += fieldHtml({ name: 'pdfDate', label: 'Date on the form', type: 'date', value: was.date || today() });
+  var older = mem.ask[x.p.id] || {};   // what 1.3 remembered on this device, until the project has its own
+  if (need.attn) h += fieldHtml({ name: 'pdfAttn', label: 'Attn', value: was.attn !== undefined ? was.attn : x.p.attn || older.attn || '' });
+  if (need.address) h += fieldHtml({ name: 'pdfAddress', label: 'Address', value: was.address !== undefined ? was.address : x.p.address || older.address || '', full: true });
+  if (need.attn || need.address || need.by) h += '<label class="pdf-save" id="pdfSaveRow" hidden><input type="checkbox" id="f_pdfSave" checked><span id="pdfSaveText"></span></label>';
   need.asks.forEach(function (a, i) {
     var kept = a.long ? subMem : askMem;   // long boxes and lists belong to the submittal, short ones to the project
     var v = was.ask[a.key] !== undefined ? was.ask[a.key] : kept[a.key] !== undefined ? kept[a.key] : a.dflt || (a.choices.length ? a.choices[0] : '');
@@ -2037,6 +2062,24 @@ function drawPdf(f) {
   h += '<div class="hint pdf-print">Google prints it as File &gt; Print would: ' + esc([o.paper, o.orientation, sc, o.margins ? 'margins ' + o.margins : ''].filter(Boolean).join(', ')) +
     '. Change that on the Settings tab of the Google Sheet.</div>';
   $('#pdfBox', f).innerHTML = h;
+  pdfSaveSync(f);
+}
+/** What in the dialog differs from the project's own lines: those can be saved to the project. */
+function pdfProjectPatch(f) {
+  var st = pdfSt, p = st.x.p, ctx = pdfCtx(f), patch = {};
+  [['attn', ctx.attn, st.need.attn], ['address', ctx.address, st.need.address], ['preparedBy', ctx.by, st.need.by]].forEach(function (k) {
+    if (k[2] && k[1] !== undefined && k[1] !== str(p[k[0]])) patch[k[0]] = k[1];
+  });
+  return patch;
+}
+function pdfSaveSync(f) {
+  var row = $('#pdfSaveRow', f);
+  if (!row || !pdfSt || !pdfSt.need) return;
+  var keys = Object.keys(pdfProjectPatch(f)), names = { attn: 'Attn', address: 'Address', preparedBy: 'Prepared by' };
+  row.hidden = !keys.length || !canEdit();
+  var list = keys.map(function (k) { return names[k]; });
+  $('#pdfSaveText', f).textContent = 'Also save ' + (list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0] || '') +
+    ' in this project\'s Settings, for its next submittals';
 }
 function slotsHint(a, v) {
   var n = linesOf(v).length;
@@ -2084,7 +2127,8 @@ function saveProject(f) {
   if (!v.name) { err.textContent = 'The project needs a name.'; return; }
   if (state.data.projects.some(function (x) { return x.id !== p.id && keyOf(x.name) === keyOf(v.name); })) { err.textContent = 'Another project has that name.'; return; }
   err.textContent = '';
-  ['name', 'number', 'gc', 'estimator', 'pm', 'company', 'status', 'notes'].forEach(function (k) { if (str(v[k]) !== str(p[k])) patch[k] = v[k]; });
+  ['name', 'number', 'gc', 'estimator', 'pm', 'company', 'status', 'notes'].concat(pdfOk() ? ['attn', 'address', 'preparedBy'] : [])
+    .forEach(function (k) { if (str(v[k]) !== str(p[k])) patch[k] = v[k]; });
   if (patch.company !== undefined && companyOf(patch.company) && companyOf(patch.company) === companyOf(p.company)) delete patch.company;
   if (!Object.keys(patch).length) { toast('No changes to save'); return; }
   commit([upd('projects', p.id, patch)], 'Project saved');
@@ -2363,6 +2407,7 @@ document.addEventListener('input', function (e) {
     if (la && la.slots) setHint($('#modalForm'), 'ask_' + id.slice(6), slotsHint(la, e.target.value), linesOf(e.target.value).length > la.slots ? 'warn' : '');
   }
   if (id === 'f_pdfBy') { var tt = $('#f_pdfTitle'), tl = teamTitle(e.target.value); if (tt && !tt.dataset.typed && tl) tt.value = tl; }
+  if ((id === 'f_pdfBy' || id === 'f_pdfAttn' || id === 'f_pdfAddress') && pdfSt && form.spec === pdfSt.spec) pdfSaveSync($('#modalForm'));
   if (id === 'pSearch' || id === 'qSearch') {
     if (id === 'pSearch') state.ui.pSearch = e.target.value; else state.ui.q = e.target.value;
     var pos = e.target.selectionStart;
