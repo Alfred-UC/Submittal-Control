@@ -538,7 +538,7 @@ details summary { cursor: pointer; font-weight: 700; }
 var CONFIG = { mode: 'live' };   // the preview copy has mode 'preview' and the workbook's data in SEED
 var SEED = null;
 var PREVIEW = CONFIG.mode === 'preview' && !!SEED;
-var SCHEMA = { app: 'submittal-control', version: '1.4.0', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
+var SCHEMA = { app: 'submittal-control', version: '1.4.1', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
 var PM_SINCE = '1.1.0';   // the first script version that keeps a PM
 var PDF_SINCE = '1.4.0';   // PDFs and the project's form lines need this script: an older one prints at Google's defaults
 var KEYS = { conn: 'sc.conn.v1', cache: 'sc.cache.v1', outbox: 'sc.outbox.v1', ui: 'sc.ui.v1', me: 'sc.me.v1', preview: 'sc.preview.v1', pdf: 'sc.pdf.v1' };
@@ -1939,20 +1939,45 @@ function downloadPdf(b64, name) {
 function pdfMem() {
   var m = store.get(KEYS.pdf);
   m = m && typeof m === 'object' ? m : {};
-  ['form', 'titles', 'ask', 'sub'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
+  delete m.form;   // 1.3 to 1.4.0 kept the last form used, picked or not; a project now starts on its company's form
+  ['pick', 'titles', 'ask', 'sub'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
   return m;
 }
 function teamTitle(name) { var k = keyOf(name), t = state.data.lists.team.filter(function (x) { return keyOf(x.name) === k; })[0]; return t ? t.title : ''; }
-/** The form to start with: the one used last for this project, else the one named for its company. */
-function pickForm(forms, p, mem) {
-  var last = mem.form[p.id];
-  if (last && forms.some(function (f) { return f.name === last; })) return last;
-  var co = companyOf(p.company);
-  if (co) {
-    var hit = forms.filter(function (f) { var n = ' ' + companyKey(f.name) + ' '; return co.match.some(function (k) { return k && n.indexOf(' ' + k + ' ') >= 0; }); })[0];
-    if (hit) return hit.name;
+/** The company a form tab is named for: Form - UC is Ultimate Construction's letterhead, Form - ASF is
+ *  Architectural System Fabricators'. A tab named for neither (just "Form") is no one's in particular. */
+function formCompany(name) {
+  var n = ' ' + companyKey(name) + ' ';
+  for (var i = 0; i < COMPANIES.length; i++) {
+    if (COMPANIES[i].match.some(function (k) { return k && n.indexOf(' ' + k + ' ') >= 0; })) return COMPANIES[i];
   }
-  return forms[0].name;
+  return null;
+}
+/** The form to start with: the one picked for this project on purpose, else its company's own, else a form
+ *  named for no company, else the first. */
+function pickForm(forms, p, mem) {
+  var picked = mem && mem.pick ? mem.pick[p.id] : '';
+  if (picked && forms.some(function (f) { return f.name === picked; })) return picked;
+  var co = companyOf(p.company);
+  var own = co ? forms.filter(function (f) { return formCompany(f.name) === co; }) : [];
+  if (own.length) return own[0].name;
+  var plain = forms.filter(function (f) { return !formCompany(f.name); });
+  return (plain[0] || forms[0]).name;
+}
+/** Says so when the form is another company's letterhead, or when the project has no company to go by. */
+function formCoNote(fm, p, forms) {
+  var fc = formCompany(fm.name), co = companyOf(p.company);
+  if (fc && co && fc !== co) {
+    var own = forms.filter(function (f) { return formCompany(f.name) === co; });
+    return '<div class="form-note warn" id="pdfCoNote"><b>' + esc(fm.name) + ' is ' + esc(fc.name) + '\'s letterhead, and this is an ' + esc(co.name) + ' project.</b> ' +
+      (own.length ? 'Pick ' + esc(own[0].name) + ' for its own.'
+        : 'The Google Sheet has no ' + esc(co.short) + ' form yet: import Submittal Form - ' + esc(co.short) + '.xlsx into it (the README has the steps), or name a tab Form - ' + esc(co.short) + '.') + '</div>';
+  }
+  if (fc && !co && uniq(forms.map(function (f) { var c = formCompany(f.name); return c ? c.key : ''; })).length > 1) {
+    return '<div class="form-note" id="pdfCoNote">This project has no company set, so check the letterhead: ' + esc(fm.name) + ' is ' + esc(fc.name) + '\'s. ' +
+      'Set the company in the project\'s Settings and its own form comes up by itself.</div>';
+  }
+  return '';
 }
 function noFormHtml() {
   var url = state.server.sheetUrl;
@@ -2030,6 +2055,7 @@ function drawPdf(f) {
   var st = pdfSt, fm = pdfForm(), need = st.need = pdfNeeds(fm), was = st.draft || { ask: {} }, x = st.x, mem = st.mem;
   var askMem = mem.ask[x.p.id] || {}, subMem = mem.sub[x.s.id] || {}, h = '';
   if (st.forms.length > 1) h += fieldHtml({ name: 'pdfForm', label: 'Form', type: 'select', value: fm.name, options: st.forms.map(function (z) { return z.name; }), full: true });
+  h += formCoNote(fm, x.p, st.forms);
   if (need.fields.length) {
     var ctx0 = { p: x.p, s: x.s, date: today(), by: '', title: '', ask: {} };
     h += '<div class="field full"><span class="label">Filled in from the app</span><dl class="pdf-sum">' + need.fields.map(function (k) {
@@ -2087,7 +2113,7 @@ function slotsHint(a, v) {
 }
 function rememberPdf(st, fm, ctx) {
   var m = pdfMem(), pid = st.x.p.id, sid = st.x.s.id, shortOnes = {}, longOnes = {};
-  m.form[pid] = fm.name;
+  if (fm.name === pickForm(st.forms, st.x.p, null)) delete m.pick[pid]; else m.pick[pid] = fm.name;   // kept only when picked on purpose
   if (ctx.by) { m.by = ctx.by; if (ctx.title !== undefined) m.titles[keyOf(ctx.by)] = ctx.title; }
   (st.need ? st.need.asks : []).forEach(function (a) { if (ctx.ask[a.key] !== undefined) (a.long ? longOnes : shortOnes)[a.key] = ctx.ask[a.key]; });
   m.ask[pid] = Object.assign(m.ask[pid] || {}, shortOnes);
