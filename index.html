@@ -534,7 +534,7 @@ details summary { cursor: pointer; font-weight: 700; }
 var CONFIG = { mode: 'live' };   // the preview copy has mode 'preview' and the workbook's data in SEED
 var SEED = null;
 var PREVIEW = CONFIG.mode === 'preview' && !!SEED;
-var SCHEMA = { app: 'submittal-control', version: '1.3.1', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
+var SCHEMA = { app: 'submittal-control', version: '1.3.2', needsScript: '1.1.0' };   // a 1.1 script still runs everything but the PDF
 var PM_SINCE = '1.1.0';   // the first script version that keeps a PM
 var PDF_SINCE = '1.3.0';   // the first that makes a submittal PDF from your form tab
 var KEYS = { conn: 'sc.conn.v1', cache: 'sc.cache.v1', outbox: 'sc.outbox.v1', ui: 'sc.ui.v1', me: 'sc.me.v1', preview: 'sc.preview.v1', pdf: 'sc.pdf.v1' };
@@ -1070,7 +1070,7 @@ function renderBanner() {
     } else if (ver && verCmp(ver, SCHEMA.needsScript) < 0) {
       h = '<div class="card note"><div><b>The script behind this app is older than this page</b> (script ' + esc(ver) + ', page ' + esc(SCHEMA.version) + ').' +
         '<div class="muted">In the Google Sheet, open Extensions &gt; Apps Script, replace the code with the new Code.gs, then Deploy &gt; Manage deployments &gt; Edit &gt; Version: New version &gt; Deploy. Then reload this page.</div></div></div>';
-    } else if (ver && verCmp(ver, SCHEMA.version) > 0) {
+    } else if (ver && verCmp(ver.split('.').slice(0, 2).join('.'), SCHEMA.version.split('.').slice(0, 2).join('.')) > 0) {
       h = '<div class="card note"><div><b>This page is older than the script in your Google Sheet.</b><div class="muted">Reload the page to get the latest version. GitHub can take a few minutes to update.</div></div></div>';
     }
   }
@@ -2033,7 +2033,8 @@ function drawPdf(f) {
     }
   });
   var o = st.pdf || {};
-  h += '<div class="hint pdf-print">Google prints it as File &gt; Print would: ' + esc([o.paper, o.orientation, o.scale, o.margins ? o.margins + ' margins' : ''].filter(Boolean).join(', ')) +
+  var sc = /%\s*$/.test(o.scale || '') ? 'up to ' + o.scale + ' on one page' : o.scale;
+  h += '<div class="hint pdf-print">Google prints it as File &gt; Print would: ' + esc([o.paper, o.orientation, sc, o.margins ? 'margins ' + o.margins : ''].filter(Boolean).join(', ')) +
     '. Change that on the Settings tab of the Google Sheet.</div>';
   $('#pdfBox', f).innerHTML = h;
 }
@@ -2426,7 +2427,7 @@ function boot() {
     if (Date.now() - state.loadedAt > 180000) load({ quiet: true }).catch(noop);
   }, 30000);
 }
-window.__sc = { state: state, model: model, fmtSub: fmtSub, historyFor: historyFor, daysOpen: daysOpen };
+window.__sc = { state: state, model: model, fmtSub: fmtSub, historyFor: historyFor, daysOpen: daysOpen, renderBanner: renderBanner };
 boot();
 })();
 </script>
